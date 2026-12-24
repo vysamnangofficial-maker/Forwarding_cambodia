@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="km">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CO Tracking Notebook - Camstar</title>
+<link href="https://fonts.googleapis.com/css2?family=Kantumruy+Pro:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+{% macro fields(t=None) %}
+<label class="wide">ការងារត្រូវធ្វើ<input name="title" required maxlength="200" value="{{ t.title if t else '' }}"></label>
+<label>លេខ CO<input name="co_no" maxlength="80" value="{{ t.co_no if t else '' }}"></label>
+<label>ក្រុមហ៊ុន / អតិថិជន<input name="company" maxlength="150" value="{{ t.company if t else '' }}"></label>
+<label>ថ្ងៃកំណត់<input type="date" name="due" value="{{ t.due or '' if t else '' }}"></label>
+<label class="wide">កំណត់ចំណាំ<textarea name="note" rows="2">{{ t.note if t else '' }}</textarea></label>
+{% endmacro %}
+<main>
+<header><img src="{{ url_for('static', filename='logo.png') }}" alt="Forwarding Camstar (Cambodia) Co., Ltd."></header>
+{% if login %}
+<form class="box login" method="post">
+  <label>ពាក្យសម្ងាត់<input type="password" name="password" required autofocus></label>
+  {% if error %}<p class="warn">ពាក្យសម្ងាត់មិនត្រឹមត្រូវ សូមព្យាយាមម្ដងទៀត</p>{% endif %}
+  <button class="primary">ចូលប្រើ</button>
+</form>
+{% else %}
+<div class="bar"><h1>សៀវភៅតាមដាន CO</h1>
+  <form method="post" action="{{ url_for('logout') }}"><button>ចាកចេញ</button></form></div>
+{% if temporary %}<p class="warn">មិនទាន់បានភ្ជាប់ DATABASE_URL ទេ ទិន្នន័យនឹងបាត់ពេល Server restart</p>{% endif %}
+<details class="box"><summary class="primary">+ បន្ថែមការងារ</summary>
+  <form class="grid" method="post" action="{{ url_for('add', show=show, q=q) }}">{{ fields() }}<button class="primary wide">រក្សាទុក</button></form>
+</details>
+<nav>
+{% for key, name in [('pending','មិនទាន់ធ្វើ'),('done','ធ្វើហើយ'),('all','ទាំងអស់')] %}
+  <a href="{{ url_for('index', show=key, q=q or None) }}" {% if show==key %}aria-current="page"{% endif %}>{{ name }} <b>{{ counts[key] }}</b></a>
+{% endfor %}
+</nav>
+<form class="search"><input type="hidden" name="show" value="{{ show }}">
+  <input name="q" value="{{ q }}" placeholder="ស្វែងរក លេខ CO ក្រុមហ៊ុន ការងារ" aria-label="ស្វែងរក"><button>ស្វែងរក</button></form>
+{% for t in tasks %}
+<article class="box {{ 'done' if t.done }}">
+  <h2>{{ t.title }}</h2>
+  <p class="meta">
+    {% if t.co_no %}<span>CO: <b>{{ t.co_no }}</b></span>{% endif %}
+    {% if t.company %}<span>{{ t.company }}</span>{% endif %}
+    {% if t.due %}<span {% if t.due < today and not t.done %}class="late"{% endif %}>ថ្ងៃកំណត់ {{ t.due.strftime('%d/%m/%Y') }}{% if t.due < today and not t.done %} (ហួសកំណត់){% endif %}</span>{% endif %}
+  </p>
+  {% if t.note %}<p class="note">{{ t.note }}</p>{% endif %}
+  <div class="actions">
+    <form method="post" action="{{ url_for('change', task_id=t.id, action='toggle', show=show, q=q) }}">
+      <button class="status">{{ '✓ ធ្វើហើយ' if t.done else '○ មិនទាន់ធ្វើ' }}</button></form>
+    <details><summary>កែ</summary>
+      <form class="grid" method="post" action="{{ url_for('change', task_id=t.id, action='edit', show=show, q=q) }}">{{ fields(t) }}<button class="primary wide">រក្សាទុកការកែ</button></form></details>
+    <form method="post" action="{{ url_for('change', task_id=t.id, action='delete', show=show, q=q) }}" onsubmit="return confirm('លុបការងារនេះមែនទេ?')"><button>លុប</button></form>
+  </div>
+</article>
+{% else %}
+<p class="empty">{{ 'រកមិនឃើញ សូមសាកពាក្យផ្សេង' if q else 'មិនមានការងារក្នុងបញ្ជីនេះទេ' }}</p>
+{% endfor %}
+{% endif %}
+</main>
+<footer style="background-image:url('{{ url_for('static', filename='truck.jpg') }}')"></footer>
+</body></html>
