@@ -1,6 +1,6 @@
 import hmac, os
 from datetime import date, datetime, timedelta, timezone
-from flask import Flask, abort, redirect, render_template, request, session, url_for
+from flask import Flask, abort, redirect, render_template, request, send_from_directory, session, url_for
 from flask_sqlalchemy import SQLAlchemy
 
 ON_RENDER = bool(os.getenv("RENDER"))
@@ -13,7 +13,7 @@ for prefix in ("postgres://", "postgresql://"):
     if db_url.startswith(prefix):
         db_url = "postgresql+psycopg://" + db_url[len(prefix):]
 
-app = Flask(__name__)
+app = Flask(__name__, static_folder=None, template_folder=".")
 app.config.update(
     SECRET_KEY=os.getenv("SECRET_KEY") or os.urandom(32),
     SQLALCHEMY_DATABASE_URI=db_url,
@@ -38,6 +38,11 @@ with app.app_context():
 
 def today():
     return datetime.now(timezone(timedelta(hours=7))).date()
+
+# Only these files are public; app.py and others are never served
+@app.get("/static/<any('style.css', 'logo.png', 'truck.jpg'):filename>", endpoint="static")
+def assets(filename):
+    return send_from_directory(app.root_path, filename)
 
 @app.before_request
 def require_login():
